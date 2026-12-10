@@ -70,8 +70,11 @@ table.guide tr:nth-child(even) td{background:#f6efe0}
 .pcell.marked::before{content:"";position:absolute;inset:10%;border-radius:50%;background:rgba(200,30,45,.5);z-index:1}
 .pcell.marked .t{opacity:.8}
 .pcell.win{box-shadow:inset 0 0 0 4px #e0a800}
-.pcell.holding::after{content:"";position:absolute;inset:0;background:rgba(163,22,33,.35);transform-origin:bottom;animation:fillup .7s linear forwards;z-index:3}
-@keyframes fillup{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.pcell.sel{outline:3px solid #2a6fdb;outline-offset:1px;z-index:2}
+.detail{position:sticky;bottom:0;margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px;box-shadow:0 -4px 14px rgba(0,0,0,.08);min-height:118px}
+.detail h3{margin:0 0 4px;color:var(--red);font-family:Georgia,serif;font-size:19px}
+.detail p{margin:0 0 10px;font-size:15px}
+.detail .btn{margin-top:0;padding:11px;font-size:16px}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;z-index:20}
 .sheetBox{background:#fff;width:100%;max-width:560px;border-radius:16px 16px 0 0;padding:18px 20px 22px}
 .sheetBox h3{margin:0 0 8px;color:var(--red);font-family:Georgia,serif;font-size:21px}
@@ -139,10 +142,14 @@ table.guide tr:nth-child(even) td{background:#f6efe0}
 <main id="play" class="screen" hidden><div class="wrap play">
   <button class="link" data-back>&larr; Back</button>
   <h2 class="title" id="playTitle"></h2>
-  <p class="hint">Hold a square to cross it off. Tap a square to see what it means.</p>
+  <p class="hint">Tap a square to read what it means, then press Cross off.</p>
   <div class="status" id="playStatus"></div>
   <div class="bingoBanner" id="bingoBanner" hidden>BINGO!</div>
   <div class="pgrid" id="playGrid"></div>
+  <div class="detail" id="detail" aria-live="polite">
+    <h3 id="detailTitle"></h3><p id="detailBody"></p>
+    <button class="btn primary" id="detailBtn" hidden></button>
+  </div>
   <p class="note">Your card is saved on this device, so you can close the page and come back to it.</p>
   <button class="btn" id="playGuide">Trope guide</button>
   <div class="row">
@@ -468,7 +475,6 @@ function renderGuide() {
 $("search").addEventListener("input", renderGuide);
 
 /* ---------- play on screen ---------- */
-var HOLD_MS = 700;
 var LINES = [];
 (function () {
   for (var r = 0; r < 5; r++) { LINES.push([0, 1, 2, 3, 4].map(function (c) { return r * 5 + c; })); }
@@ -546,12 +552,6 @@ function explain(theme, text) {
   });
   return found;
 }
-function showInfo(i) {
-  var t = state.play.cells[i];
-  $("infoTitle").textContent = t;
-  $("infoBody").textContent = explain(state.play.theme, t) || "There is no explanation written for this one yet.";
-  $("info").hidden = false;
-}
 $("infoClose").addEventListener("click", function () { $("info").hidden = true; });
 $("info").addEventListener("click", function (e) { if (e.target === $("info")) $("info").hidden = true; });
 document.addEventListener("keydown", function (e) { if (e.key === "Escape") $("info").hidden = true; });
@@ -561,35 +561,28 @@ function toggleMark(i) {
   savePlay();
   updatePlay();
 }
-function wirePress(b, i) {
-  var timer = null, fired = false, moved = false, sx = 0, sy = 0, down = 0;
-  function cancel() { if (timer) clearTimeout(timer); timer = null; b.classList.remove("holding"); }
-  b.addEventListener("pointerdown", function (e) {
-    if (e.button > 0) return;
-    fired = false; moved = false; sx = e.clientX; sy = e.clientY; down = Date.now();
-    b.classList.remove("holding"); void b.offsetWidth; b.classList.add("holding");
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(function () {
-      timer = null; fired = true; b.classList.remove("holding");
-      toggleMark(i);
-      try { if (navigator.vibrate) navigator.vibrate(40); } catch (_) {}
-    }, HOLD_MS);
-  });
-  b.addEventListener("pointermove", function (e) {
-    if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 12) { moved = true; cancel(); }
-  });
-  b.addEventListener("pointerup", function () {
-    var tap = !fired && !moved && Date.now() - down < 450;
-    cancel();
-    if (tap) showInfo(i);
-  });
-  b.addEventListener("pointercancel", cancel);
-  b.addEventListener("pointerleave", cancel);
-  b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-  b.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { e.preventDefault(); showInfo(i); }
-    else if (e.key === " " || e.key === "m" || e.key === "M") { e.preventDefault(); toggleMark(i); }
-  });
+function selectCell(i) {
+  state.selected = i;
+  updatePlay();
+}
+$("detailBtn").addEventListener("click", function () {
+  if (state.selected == null) return;
+  toggleMark(state.selected);
+  try { if (navigator.vibrate) navigator.vibrate(30); } catch (_) {}
+});
+function updateDetail() {
+  var p = state.play, i = state.selected, btn = $("detailBtn");
+  if (i == null) {
+    $("detailTitle").textContent = "Pick a square";
+    $("detailBody").textContent = "Tap any square to see what it means.";
+    btn.hidden = true;
+    return;
+  }
+  $("detailTitle").textContent = p.cells[i];
+  $("detailBody").textContent = explain(p.theme, p.cells[i]) || "There is no explanation written for this one yet.";
+  btn.hidden = false;
+  btn.textContent = p.marked[i] ? "Put back (uncross)" : "Cross off";
+  btn.className = "btn " + (p.marked[i] ? "" : "primary");
 }
 function renderPlay() {
   var p = state.play, grid = $("playGrid");
@@ -598,10 +591,12 @@ function renderPlay() {
   p.cells.forEach(function (t, i) {
     var b = document.createElement("button");
     b.type = "button"; b.className = "pcell" + (i === 12 ? " mid" : "");
-    b.setAttribute("aria-label", t + ". Tap for what it means. Hold, or press M, to cross off.");
+    b.setAttribute("aria-label", t + ". Select to read what it means.");
     var sp = document.createElement("span"); sp.className = "t"; sp.textContent = t; b.appendChild(sp);
-    wirePress(b, i); grid.appendChild(b);
+    (function (idx) { b.addEventListener("click", function () { selectCell(idx); }); })(i);
+    grid.appendChild(b);
   });
+  state.selected = null;
   updatePlay();
 }
 /* shrink the text in any square where a long word or too many lines would not fit */
@@ -623,10 +618,12 @@ function updatePlay() {
   Array.prototype.forEach.call(cells, function (b, i) {
     b.classList.toggle("marked", !!p.marked[i]);
     b.classList.toggle("win", !!win[i]);
+    b.classList.toggle("sel", state.selected === i);
     b.setAttribute("aria-pressed", p.marked[i] ? "true" : "false");
   });
   $("playStatus").textContent = n + " of 25 crossed off";
   $("bingoBanner").hidden = Object.keys(win).length === 0;
+  updateDetail();
 }
 $("playGuide").addEventListener("click", function () { state.guideFrom = "play"; location.hash = "#guide"; });
 $("newCard").addEventListener("click", function () {
