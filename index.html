@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bingo Card Generator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23a31621'/%3E%3Ccircle cx='32' cy='32' r='17' fill='%23fdfaf3'/%3E%3Ctext x='32' y='38' font-family='Arial' font-weight='bold' font-size='17' text-anchor='middle' fill='%23780f19'%3EB7%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#fbf4e8;--red:#a31621;--green:#1b5e3b;--text:#3a2a2a;--muted:#7a6a6a;--line:#d8cdb8}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.4}
+.wrap{max-width:560px;margin:0 auto;padding:16px 18px 40px}
+h1,h2.title{font-family:Georgia,"Times New Roman",serif;color:var(--red);text-align:center;margin:18px 0 6px}
+h1{font-size:30px}
+h2.title{font-size:25px}
+.sub{text-align:center;margin:0 0 20px}
+.label{font-weight:700;margin:18px 0 6px}
+.hint{font-size:14px;color:var(--muted);margin:4px 0 0}
+input[type=text],select,textarea{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid #8c7e7e;border-radius:6px;background:#fff;color:var(--text)}
+textarea{min-height:260px;resize:vertical;line-height:1.5}
+.btn{display:block;width:100%;font:inherit;font-weight:700;font-size:17px;padding:14px;border-radius:8px;border:2px solid var(--green);background:#fff;color:var(--green);cursor:pointer;margin-top:12px}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+.btn.green{background:var(--green);color:#fff}
+.btn:disabled{background:#b9c9bf;border-color:#b9c9bf;color:#fff;cursor:not-allowed}
+.btn:focus-visible,.link:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #e0a800;outline-offset:2px}
+.row{display:flex;gap:10px}
+.row .btn{margin-top:12px}
+.picker{display:flex;gap:10px}
+.picker button{flex:1;font:inherit;font-weight:700;font-size:16px;padding:14px 6px;border-radius:8px;border:2px solid var(--green);background:#fff;color:var(--green);cursor:pointer}
+.picker button[aria-pressed=true]{background:var(--green);color:#fff}
+.link{background:none;border:0;padding:6px 0;font:inherit;font-size:17px;color:var(--green);text-decoration:underline;cursor:pointer}
+.msg{color:var(--red);font-weight:700;margin:14px 0 0;text-align:center}
+.count{text-align:center;font-weight:700;margin:10px 0 0;white-space:pre-line}
+.count.ok{color:var(--green)}.count.bad{color:var(--red)}
+.note{text-align:center;color:var(--muted);font-size:14px;margin:10px 0 0}
+/* trope guide */
+.banner{background:var(--red);color:#fff;font-weight:700;font-size:18px;padding:10px 12px;margin-top:22px;border-radius:6px 6px 0 0}
+table.guide{width:100%;border-collapse:collapse;background:#fff}
+table.guide th{background:var(--green);color:#fff;text-align:left;padding:8px 10px;font-size:15px}
+table.guide td{padding:9px 10px;vertical-align:top;font-size:15px}
+table.guide td:first-child{color:var(--red);font-weight:700;width:34%}
+table.guide tr:nth-child(even) td{background:#f6efe0}
+/* bingo cards on screen */
+.card{margin:22px 0 30px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h3{font-family:Georgia,serif;color:#222;text-align:center;margin:0 0 12px;font-size:21px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);border:2px solid #1b5e3b;border-right:0;border-bottom:0}
+.cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;text-align:center;padding:2px;background:#f5f5f5;border-right:2px solid #1b5e3b;border-bottom:2px solid #1b5e3b;color:#8b0000;font-size:clamp(8.5px,2.5vw,13px);line-height:1.2;overflow:hidden;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
+.cell.mid{background:#90ee90;color:#000;font-weight:700;outline:3px solid red;outline-offset:-3px}
+#pdfLink{display:block;text-align:center;margin-top:10px;font-size:14px}
+@media print{
+  body{background:#fff}
+  .noprint,.screen:not(#cards){display:none!important}
+  #cards .wrap{padding:0;max-width:none}
+  .card{border:0;padding:0;margin:0;page-break-after:always;break-after:page}
+  .card h3{font-size:26px;margin:30px 0 24px}
+  .grid{width:6.4in;margin:0 auto}
+  .cell{font-size:12pt}
+}
+</style>
+</head>
+<body>
+
+<main id="home" class="screen"><div class="wrap">
+  <h1>Bingo Card Generator</h1>
+  <p class="sub">Pick a card set, add your players, and make printable cards.</p>
+
+  <div class="label">1. Choose a card set</div>
+  <div class="picker" id="picker"></div>
+
+  <div class="label"><label for="players">2. Who is playing?</label></div>
+  <input type="text" id="players" autocomplete="off" placeholder="Player 1, Player 2">
+  <p class="hint">Separate names with commas. Everyone gets their own card.</p>
+
+  <button class="btn primary" id="generate">Generate Bingo Cards</button>
+  <button class="btn" id="goAdjust">Adjust the inputs</button>
+  <button class="btn" id="goGuide">Trope guide</button>
+  <p class="msg" id="homeMsg" role="alert" hidden></p>
+</div></main>
+
+<main id="adjust" class="screen" hidden><div class="wrap">
+  <button class="link" data-back>&larr; Back</button>
+  <h2 class="title">Adjust the inputs</h2>
+  <p class="sub">One item per line. The top line is the centre square.</p>
+  <label class="label" for="listPick" style="display:block;margin-top:4px">Editing:</label>
+  <select id="listPick"></select>
+  <textarea id="listText" style="margin-top:12px" spellcheck="false"></textarea>
+  <p class="count" id="count"></p>
+  <div class="row">
+    <button class="btn green" id="saveList">Save</button>
+    <button class="btn" id="resetList">Reset to original</button>
+  </div>
+  <p class="note">Your changes are saved in this browser on this device only.</p>
+</div></main>
+
+<main id="guide" class="screen" hidden><div class="wrap">
+  <button class="link" data-back>&larr; Back</button>
+  <h2 class="title">Trope guide</h2>
+  <p class="sub">What each trope means and what to look for.</p>
+  <input type="text" id="search" placeholder="Search" aria-label="Search the trope guide" autocomplete="off">
+  <div id="guideBody"></div>
+</div></main>
+
+<main id="cards" class="screen" hidden><div class="wrap">
+  <div class="noprint">
+    <button class="link" data-back>&larr; Back</button>
+    <h2 class="title">Your cards are ready</h2>
+    <button class="btn primary" id="dlPdf">Download PDF</button>
+    <button class="btn" id="printCards">Print</button>
+    <button class="btn" id="again">Shuffle new cards</button>
+    <a id="pdfLink" class="link" target="_blank" rel="noopener" hidden>If the download did not start, tap here to open the PDF.</a>
+  </div>
+  <div id="cardList"></div>
+</div></main>
+
+<script>
+(function () {
+"use strict";
+var DATA = {"themes": {"Hallmark Bingo": "DINNER\nCareer driven woman\nKnowing old person\nOverly rude boss\nDead Parent\nWeather problems\nFamily financial issues\nFarm problems\nBig city slicker\nTearless break-up\nBarn\nHesitant texting\nSentimental item\n\"The contract\"\nChildhood best friend\nFamily matchmaker\n\"Best in town\"\nGala/book signing\nBig city establishing shot\nThe ex lover handoff\nEasy open present\nAnimal knows best\nJob outside of comfort zone\nUnrealistic community gathering\nGiving back\nBobble hat\nShopping montage\nCoffee event\nGlass of wine\nInterrupted kiss\nHesitant dance invite\n\"Follow your dreams\"\nSecondary romance\nLocal market\nMistrust of modern technology\nCompetition montage\n\"One year later\"\nFrequent flier actor\nOven baked goods\nLow IQ lover\nFamily traditions\nPhone updates\nThe Ruse\nUnrealistic community opinion\nTriumphant list crossing off\nLife script haste\nLove monologue\nOrchestral plomp\nHappiness monologue\nReminder to relax\nSearch for signal\nCompetence Establishing Shot\nWET HUNK\nWhoopie they fell\nMutual 'mirin\nShitty greenscreen\nEverybody's Buddy\nFOoOD so GOoOD\nAnnual Festival\n", "Christmas Bingo": "SNOW\nCareer driven woman\nInconsiderately rich parent\nKnowing old person\nOverly kind boss\nDead Parent\nSnow problems\nFamily financial issues\nFarm problems\nBig city slicker\nTearless break-up\nBarn\nHesitant texting\nPlaid flannel\nSentimental ornament\n\"The contract\"\nChildhood best friend\nFamily matchmaker\n\"Best in town\"\nChristmas play\nBig city establishing shot\nThe ex lover handoff\nEasy open present\nAnimal knows best\nSecret magic Christmas person\nJob outside of comfort zone\nUnrealistic community gathering\nGive back at Christmas\nBobble hat\nShopping montage\nHot cocoa event\nKid finally comes around\nChristmas selfie\nInterrupted kiss\nHesitant dance invite\n\"Follow your dreams\"\nSecondary romance\nChristmas markets\nMistrust of modern technology\nCompetition montage\n\"One year later\"\nFrequent flier actor\nChristmas tree shopping\nBaked goods\nLow IQ lover\nFamily traditions\nPhone updates\n"}, "guide": [{"title": "Hallmark Bingo", "entries": [["DINNER", "Any dinner scene."], ["Career driven woman", "A woman whose life revolves around her high powered career, the classic boss babe. Look for her power walking, taking calls and being too busy for anything else."], ["Knowing old person", "A wise older character, often working in a small shop, who gives sage advice that ends up saving the day. Look for a sly smile, as if they already know the two leads will fall in love."], ["Overly rude boss", "A boss so rude and demanding that in real life they would be covered in lawsuits."], ["Dead Parent", "A character has a dead parent. It can be a passing mention like \"when Mum died when we were kids\", or a longing look at a photo of their dad."], ["Weather problems", "Weather causes a problem that drives the plot. Usually snow, but it can be a storm or a delayed flight that strands them somewhere and starts the romance."], ["Family financial issues", "The family has money trouble, like a business or home at risk."], ["Farm problems", "The farm or land is under threat, often because a big company wants to move in and take it over."], ["Big city slicker", "The movie's city person, who is clearly somewhere they would not normally be and does not fit in. For example, stumbling around a farm in high heels."], ["Tearless break-up", "Someone breaks up with their partner and nobody cries or seems particularly sad about it."], ["Barn", "There is a barn."], ["Hesitant texting", "A character starts to text, then changes their mind at the last second, or decides not to send a reply."], ["Sentimental item", "An item with emotional meaning, like a locket from a dead parent or a toy from childhood."], ["\"The contract\"", "A business deal that must be signed or closed by a deadline, like getting the wine contract signed by the end of the week."], ["Childhood best friend", "A best friend who has been in the character's life since childhood."], ["Family matchmaker", "A family member or relative who helps bring the two leads together."], ["\"Best in town\"", "The leads visit a place that is declared the best in town for something, like the best coffee, the best donuts or the best bar for a night out."], ["Gala/book signing", "A gala, book signing or similar event where the community comes together so one person can show off their work."], ["Big city establishing shot", "A shot that establishes the big city that matters to the story, like a skyline or busy streets."], ["The ex lover handoff", "The ex gives their blessing for the new love interest to take over, effectively presenting the person to them. Usually the ex means well and is trying to do right by them."], ["Easy open present", "A present that does not need unwrapping, the lid just lifts off."], ["Animal knows best", "An animal seems to know what is right, like a dog barking at the bad person or a horse that will not leave the heroine alone because it wants her to fall for its owner."], ["Job outside of comfort zone", "A character has to do a job they are clearly not comfortable with and bumbles through it, like the city slicker shearing a sheep or mucking out a pen. It can go the other way too, like a farmer having to run a webinar."], ["Unrealistic community gathering", "The whole community turns up to an event, like a festival or ceremony, in a way that would never happen in real life."], ["Giving back", "A character decides to be charitable, usually making a big deal out of it."], ["Bobble hat", "A hat with a bobble on top."], ["Shopping montage", "A montage of the characters shopping."], ["Coffee event", "A scene that is actually about coffee, not just coffee in the background. A coffee date, gossip at the coffee house, or spilling coffee down herself at the machine."], ["Glass of wine", "A glass of wine is somewhere in the scene."], ["Interrupted kiss", "The leads lean in for a kiss and something interrupts at the last second."], ["Hesitant dance invite", "Hesitation or awkwardness around dancing. The invite itself might be nervous, one of them might be reluctant to dance, or both might be awkward, before they end up dancing."], ["\"Follow your dreams\"", "Someone gives a speech about following your dreams, or tells a character to follow theirs."], ["Secondary romance", "The side characters fall in love too, like the heroine's sister and the hero's brother."], ["Local market", "The characters visit a local market and browse the local vendors."], ["Mistrust of modern technology", "A character who does everything by hand dislikes new technology, like a farmer grudgingly using a phone or hating the new computer that handles the orders."], ["Competition montage", "A montage of a silly competition, like a hot dog eating contest or a family games day that happens every year."], ["\"One year later\"", "Usually near the end, a scene shows where the characters ended up a year later."], ["Frequent flier actor", "The actor who makes you point at the screen and ask \"what has he been in?\" A face you see in lots of these movies, and you think \"here we go again\"."], ["Oven baked goods", "Baked goods that have been, or are being, baked in an oven. They do not have to be shown actively baking."], ["Low IQ lover", "A love interest who, in a fun and loving way, is incredibly dim, usually made up for by their looks. A great example is Hot Frosty."], ["Family traditions", "A family tradition, sometimes silly, that gets referenced as \"my family always does this\" or \"every time I see grandma we do this\". For example making a gingerbread house or drinking grandma's latest attempt at limoncello."], ["Phone updates", "An established character is updated over the phone on what is going on, often with a split screen or cutting between the two people. It can be text messages too. It is a quick way to deliver exposition."], ["The Ruse", "A character sneakily pretends to be someone or something they are not to get somewhere or get something, like posing as an author to secretly interview someone."], ["Unrealistic community opinion", "The whole community holds the same opinion about one person, like everyone thinking the guy at the surf shop is wonderfully charitable. A real community would never agree like that."], ["Triumphant list crossing off", "A character crosses things off a list with a flourish, like a to-do list or a bucket list."], ["Life script haste", "A character rushes to follow the expected life timeline, like saying they are 38 and need to get married soon, or desperately wanting a baby."], ["Love monologue", "A character gives a speech about love."], ["Orchestral plomp", "Over the top, cheesy orchestral music, heavy and plompy, often when someone is creeping around or something dramatic happens."], ["Happiness monologue", "A character gives a speech about happiness."], ["Reminder to relax", "A character is told, or reminded, to relax, because they have been stressed. Usually someone says it out loud, but it can be a clear device like a poster that shows the audience this person needs to unwind."], ["Search for signal", "A character, usually the city slicker, holds their phone up in the air in the countryside because they cannot find signal."], ["Competence Establishing Shot", "A scene designed to show the audience that a character is very good at their job, like the career woman striding through the office while her assistant hands her a coffee and she gives orders to three people at once. It can also be her expertly explaining a niche part of her industry."], ["WET HUNK", "The hunky guy gets wet in some way, like falling in water, getting drenched in the rain or having a drink spilled on him."], ["Whoopie they fell", "A slapstick moment where someone trips or falls. Usually it is the girl, shown as ditzy and losing her balance, but it can be the guy."], ["Mutual 'mirin", "Two characters exchange a look that says \"isn't he hot?\" (or \"isn't she?\") while admiring someone, like two friends watching the love interest change shirts, or two guys on a balcony eyeing a woman in a swimsuit. It can also be admiring someone's intelligence, like two people trading impressed looks while a woman gives a smart speech on stage."], ["Shitty greenscreen", "A badly done green screen background that looks obviously fake."], ["Everybody's Buddy", "The guy around town who seems to know everyone, like the surf shop guy who also knows the hot dog seller, the community center guy and the CEO. Just a generally great guy."], ["FOoOD so GOoOD", "Someone eats something delicious and reacts with over the top enjoyment, the drawn out \"this food is so good\". It does not have to be said out loud. Eating noises and hand gestures count."], ["Annual Festival", "The town holds an annual festival."]]}, {"title": "Christmas Bingo", "entries": [["SNOW", "There is snow."], ["Career driven woman", "A woman whose life revolves around her high powered career, the classic boss babe. Look for her power walking, taking calls and being too busy for anything else."], ["Inconsiderately rich parent", "Usually a mother in pearl earrings and a cashmere jumper who looks down on the love interest, like asking why her child cannot be with a nice girl from a well to do family, or complaining that the farm house smells."], ["Knowing old person", "A wise older character, often working in a small shop, who gives sage advice that ends up saving the day. Look for a sly smile, as if they already know the two leads will fall in love."], ["Overly kind boss", "The opposite of the overly rude boss. A boss who is kinder than any real boss would be, like gifting an employee a vacation because she is so stressed."], ["Dead Parent", "A character has a dead parent. It can be a passing mention like \"when Mum died when we were kids\", or a longing look at a photo of their dad."], ["Snow problems", "Same as weather problems, but specifically snow."], ["Family financial issues", "The family has money trouble, like a business or home at risk."], ["Farm problems", "The farm or land is under threat, often because a big company wants to move in and take it over."], ["Big city slicker", "The movie's city person, who is clearly somewhere they would not normally be and does not fit in. For example, stumbling around a farm in high heels."], ["Tearless break-up", "Someone breaks up with their partner and nobody cries or seems particularly sad about it."], ["Barn", "There is a barn."], ["Hesitant texting", "A character starts to text, then changes their mind at the last second, or decides not to send a reply."], ["Plaid flannel", "Someone is wearing a plaid flannel shirt."], ["Sentimental ornament", "A Christmas themed version of the sentimental item, like an ornament from a dead parent or from childhood."], ["\"The contract\"", "A business deal that must be signed or closed by a deadline, like closing on the land by Christmas Eve."], ["Childhood best friend", "A best friend who has been in the character's life since childhood."], ["Family matchmaker", "A family member or relative who helps bring the two leads together."], ["\"Best in town\"", "The leads visit a place that is declared the best in town for something, like the best coffee, the best donuts or the best bar for a night out."], ["Christmas play", "A character goes to watch a Christmas play, usually put on by the local school, often because someone's niece is in it."], ["Big city establishing shot", "A shot that establishes the big city that matters to the story, like a skyline or busy streets."], ["The ex lover handoff", "The ex gives their blessing for the new love interest to take over, effectively presenting the person to them. Usually the ex means well and is trying to do right by them."], ["Easy open present", "A present that does not need unwrapping, the lid just lifts off."], ["Animal knows best", "An animal seems to know what is right, like a dog barking at the bad person or a horse that will not leave the heroine alone because it wants her to fall for its owner."], ["Secret magic Christmas person", "A mysterious character who seems to have an undefined magic power to bring the two leads together. Look for a twinkly sound when they appear and hints that they are secretly magic."], ["Job outside of comfort zone", "A character has to do a job they are clearly not comfortable with and bumbles through it, like the city slicker shearing a sheep or mucking out a pen. It can go the other way too, like a farmer having to run a webinar."], ["Unrealistic community gathering", "The whole community turns up to an event, like a tree lighting ceremony, in a way that would never happen in real life."], ["Give back at Christmas", "Christmas is a time to share with those less fortunate, so a character does a charitable act."], ["Bobble hat", "A hat with a bobble on top."], ["Shopping montage", "A montage of the characters shopping."], ["Hot cocoa event", "Same as the coffee event, but with hot cocoa."], ["Kid finally comes around", "A kid is used as a device. They act up or are difficult at first, often disliking their parent's new partner, then by the end they stop, showing that the partner is approved of, the love has flourished or something has been a success."], ["Christmas selfie", "Characters take a selfie at Christmas."], ["Interrupted kiss", "The leads lean in for a kiss and something interrupts at the last second."], ["Hesitant dance invite", "Hesitation or awkwardness around dancing. The invite itself might be nervous, one of them might be reluctant to dance, or both might be awkward, before they end up dancing."], ["\"Follow your dreams\"", "Someone gives a speech about following your dreams, or tells a character to follow theirs."], ["Secondary romance", "The side characters fall in love too, like the heroine's sister and the hero's brother."], ["Christmas markets", "The characters visit a Christmas market and browse the vendors."], ["Mistrust of modern technology", "A character who does everything by hand dislikes new technology, like a farmer grudgingly using a phone or hating the new computer that handles the orders."], ["Competition montage", "A montage of a silly competition, like a hot dog eating contest or a family games day that happens every year."], ["\"One year later\"", "Usually near the end, a scene shows where the characters ended up a year later."], ["Frequent flier actor", "The actor who makes you point at the screen and ask \"what has he been in?\" A face you see in lots of these movies, and you think \"here we go again\"."], ["Christmas tree shopping", "The characters go shopping for a Christmas tree."], ["Baked goods", "Same as oven baked goods. They do not have to be shown actively baking."], ["Low IQ lover", "A love interest who, in a fun and loving way, is incredibly dim, usually made up for by their looks. A great example is Hot Frosty."], ["Family traditions", "A family tradition, sometimes silly, that gets referenced as \"my family always does this\" or \"every time I see grandma we do this\". For example making a gingerbread house or drinking grandma's latest attempt at limoncello."], ["Phone updates", "An established character is updated over the phone on what is going on, often with a split screen or cutting between the two people. It can be text messages too. It is a quick way to deliver exposition."]]}], "widths": {"reg": [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, 761, 556, 761, 222, 556, 333, 1000, 556, 556, 333, 1000, 667, 333, 1000, 761, 611, 761, 761, 222, 222, 333, 333, 350, 556, 1000, 333, 1000, 500, 333, 944, 761, 500, 667, 278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 556, 537, 278, 333, 333, 365, 556, 834, 834, 834, 611, 667, 667, 667, 667, 667, 667, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556, 556, 556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500], "bold": [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584, 761, 556, 761, 278, 556, 500, 1000, 556, 556, 333, 1000, 667, 333, 1000, 761, 611, 761, 761, 278, 278, 500, 500, 350, 556, 1000, 333, 1000, 556, 333, 944, 761, 500, 667, 278, 333, 556, 556, 556, 556, 280, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 611, 556, 278, 333, 333, 365, 556, 834, 834, 834, 611, 722, 722, 722, 722, 722, 722, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 556, 556, 556, 556, 556, 278, 278, 278, 278, 611, 611, 611, 611, 611, 611, 611, 584, 611, 611, 611, 611, 611, 556, 611, 556]}};
+var NEED = 24;
+var THEMES = Object.keys(DATA.themes);
+function $(id) { return document.getElementById(id); }
+
+/* ---------- list helpers ---------- */
+function parseLines(t) { return t.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean); }
+function splitCenter(lines) {
+  if (!lines.length) return { center: "", items: [] };
+  var center = lines[0], seen = {}, items = [];
+  seen[center.toLowerCase()] = 1;
+  lines.slice(1).forEach(function (l) {
+    var k = l.toLowerCase();
+    if (!seen[k]) { seen[k] = 1; items.push(l); }
+  });
+  return { center: center, items: items };
+}
+function checkList(lines) {
+  if (!lines.length) return "The list is empty. Use Adjust the inputs to add some items.";
+  var n = splitCenter(lines).items.length;
+  if (n < NEED) return "The list needs at least " + NEED + " different items below the centre square line, but only has " + n + ". Repeated items only count once. Use Adjust the inputs to add more.";
+  return null;
+}
+function parseNames(t) { return t.split(/[,;\n]/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 40); }
+
+/* ---------- saved data (this browser only) ---------- */
+function sget(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function sset(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function sdel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+function hash(s) { var h = 2166136261 >>> 0; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16); }
+function builtinText(theme) { return parseLines(DATA.themes[theme]).join("\n"); }
+function fingerprint(theme) { return hash(builtinText(theme)); }
+/* Saved edits only count if they were made on top of the list built into this version of the page. */
+function getListText(theme) {
+  var raw = sget("bingo.list." + theme);
+  if (raw) {
+    try { var o = JSON.parse(raw); if (o && o.base === fingerprint(theme) && typeof o.text === "string") return o.text; } catch (e) {}
+    sdel("bingo.list." + theme);
+  }
+  return builtinText(theme);
+}
+function saveListText(theme, text) { sset("bingo.list." + theme, JSON.stringify({ base: fingerprint(theme), text: parseLines(text).join("\n") })); }
+function resetListText(theme) { sdel("bingo.list." + theme); }
+function loadSettings() { try { return JSON.parse(sget("bingo.settings") || "{}") || {}; } catch (e) { return {}; } }
+function saveSettings() { sset("bingo.settings", JSON.stringify({ theme: state.theme, players: $("players").value })); }
+
+var settings = loadSettings();
+var state = { theme: THEMES.indexOf(settings.theme) >= 0 ? settings.theme : THEMES[0], cards: null, current: "home", pdfUrl: null };
+
+/* ---------- navigation ---------- */
+var SCREENS = ["home", "adjust", "guide", "cards"];
+function show(name) {
+  SCREENS.forEach(function (s) { $(s).hidden = s !== name; });
+  state.current = name;
+  window.scrollTo(0, 0);
+}
+function route() {
+  var h = (location.hash || "#home").slice(1);
+  if (SCREENS.indexOf(h) < 0) h = "home";
+  if (h === "cards" && !state.cards) h = "home";
+  if (state.current === "adjust" && h !== "adjust") {
+    if (!commitEditor()) { location.hash = "#adjust"; return; }
+  }
+  if (h === "adjust") loadEditor();
+  if (h === "guide") renderGuide();
+  if (h === "home") refreshHome();
+  show(h);
+}
+window.addEventListener("hashchange", route);
+Array.prototype.forEach.call(document.querySelectorAll("[data-back]"), function (b) {
+  b.addEventListener("click", function () { location.hash = "#home"; });
+});
+
+/* ---------- home ---------- */
+function msg(t) { var m = $("homeMsg"); m.textContent = t || ""; m.hidden = !t; }
+function refreshHome() {
+  var picker = $("picker");
+  Array.prototype.forEach.call(picker.children, function (b) { b.setAttribute("aria-pressed", b.dataset.theme === state.theme ? "true" : "false"); });
+  msg("");
+}
+THEMES.forEach(function (t) {
+  var b = document.createElement("button");
+  b.type = "button"; b.textContent = t; b.dataset.theme = t;
+  b.addEventListener("click", function () { state.theme = t; refreshHome(); saveSettings(); });
+  $("picker").appendChild(b);
+  var o = document.createElement("option"); o.value = t; o.textContent = t; $("listPick").appendChild(o);
+});
+$("players").value = typeof settings.players === "string" ? settings.players : "Player 1, Player 2";
+$("goAdjust").addEventListener("click", function () { location.hash = "#adjust"; });
+$("goGuide").addEventListener("click", function () { location.hash = "#guide"; });
+
+function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function makeCard(items, center) {
+  var picks = shuffle(items).slice(0, NEED), cells = [], k = 0;
+  for (var i = 0; i < 25; i++) cells.push(i === 12 ? center : picks[k++]);
+  return cells;
+}
+function generate() {
+  var names = parseNames($("players").value);
+  if (!names.length) { msg("Please type at least one player name."); return; }
+  var lines = parseLines(getListText(state.theme)), problem = checkList(lines);
+  if (problem) { msg(problem); return; }
+  var sc = splitCenter(lines);
+  state.cards = names.map(function (n) { return { name: n, cells: makeCard(sc.items, sc.center) }; });
+  state.cardsTheme = state.theme;
+  saveSettings();
+  renderCards();
+  if (location.hash === "#cards") route(); else location.hash = "#cards";
+}
+$("generate").addEventListener("click", generate);
+$("again").addEventListener("click", function () { generate(); window.scrollTo(0, 0); });
+
+/* ---------- cards on screen ---------- */
+function renderCards() {
+  var box = $("cardList"); box.textContent = "";
+  state.cards.forEach(function (c) {
+    var d = document.createElement("div"); d.className = "card";
+    var h = document.createElement("h3"); h.textContent = state.cardsTheme + " - " + c.name; d.appendChild(h);
+    var g = document.createElement("div"); g.className = "grid";
+    c.cells.forEach(function (t, i) {
+      var e = document.createElement("div"); e.className = "cell" + (i === 12 ? " mid" : ""); e.textContent = t; g.appendChild(e);
+    });
+    d.appendChild(g); box.appendChild(d);
+  });
+  $("pdfLink").hidden = true;
+}
+$("printCards").addEventListener("click", function () { window.print(); });
+
+/* ---------- PDF (written by hand, no library needed) ---------- */
+var CP1252 = {0x20AC:0x80,0x201A:0x82,0x0192:0x83,0x201E:0x84,0x2026:0x85,0x2020:0x86,0x2021:0x87,0x02C6:0x88,0x2030:0x89,0x0160:0x8A,0x2039:0x8B,0x0152:0x8C,0x017D:0x8E,0x2018:0x91,0x2019:0x92,0x201C:0x93,0x201D:0x94,0x2022:0x95,0x2013:0x96,0x2014:0x97,0x02DC:0x98,0x2122:0x99,0x0161:0x9A,0x203A:0x9B,0x0153:0x9C,0x017E:0x9E,0x0178:0x9F};
+function latin(s) {
+  var out = "";
+  for (var ch of s) {
+    var c = ch.codePointAt(0);
+    if (c > 255) c = CP1252[c] || 63; else if (c >= 0x80 && c <= 0x9F) c = 63; else if (c < 32) c = 32;
+    out += String.fromCharCode(c);
+  }
+  return out;
+}
+function tw(s, bold, size) {
+  var t = bold ? DATA.widths.bold : DATA.widths.reg, w = 0;
+  for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); w += (c >= 32 ? t[c - 32] : 0) || 500; }
+  return w * size / 1000;
+}
+function esc(s) { return s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)"); }
+function wrap(text, bold, size, maxW) {
+  var words = text.split(/\s+/).filter(Boolean), lines = [], cur = "";
+  words.forEach(function (w) {
+    while (tw(w, bold, size) > maxW && w.length > 1) {      // break a very long word
+      var cut = w.length - 1; while (cut > 1 && tw(w.slice(0, cut), bold, size) > maxW) cut--;
+      if (cur) { lines.push(cur); cur = ""; }
+      lines.push(w.slice(0, cut)); w = w.slice(cut);
+    }
+    var tryLine = cur ? cur + " " + w : w;
+    if (tw(tryLine, bold, size) <= maxW) cur = tryLine; else { if (cur) lines.push(cur); cur = w; }
+  });
+  if (cur) lines.push(cur);
+  return lines.length ? lines : [""];
+}
+function n2(x) { return (Math.round(x * 100) / 100).toString(); }
+function pageContent(card, title) {
+  var W = 612, CELL = 96, x0 = (W - CELL * 5) / 2, top = 668, o = [];
+  // title, centred, shrunk if the name is long
+  var ts = 22, tt = latin(title);
+  while (ts > 11 && tw(tt, true, ts) > W - 80) ts -= 1;
+  o.push("0 0 0 rg BT /F2 " + ts + " Tf " + n2((W - tw(tt, true, ts)) / 2) + " 708 Td (" + esc(tt) + ") Tj ET");
+  // backgrounds
+  o.push("0.961 0.961 0.961 rg " + n2(x0) + " " + n2(top - CELL * 5) + " " + CELL * 5 + " " + CELL * 5 + " re f");
+  o.push("0.565 0.933 0.565 rg " + n2(x0 + CELL * 2) + " " + n2(top - CELL * 3) + " " + CELL + " " + CELL + " re f");
+  // grid
+  o.push("0 0.392 0 RG 1.5 w");
+  for (var i = 0; i <= 5; i++) {
+    o.push(n2(x0 + i * CELL) + " " + n2(top) + " m " + n2(x0 + i * CELL) + " " + n2(top - CELL * 5) + " l S");
+    o.push(n2(x0) + " " + n2(top - i * CELL) + " m " + n2(x0 + CELL * 5) + " " + n2(top - i * CELL) + " l S");
+  }
+  o.push("1 0 0 RG 2 w " + n2(x0 + CELL * 2) + " " + n2(top - CELL * 3) + " " + CELL + " " + CELL + " re S");
+  // text
+  card.cells.forEach(function (raw, idx) {
+    var r = Math.floor(idx / 5), c = idx % 5, mid = idx === 12, txt = latin(raw);
+    var size = mid ? 12 : 10, lines, lead;
+    for (;;) {
+      lead = size * 1.2; lines = wrap(txt, mid, size, CELL - 10);
+      if (lines.length * lead <= CELL - 10 || size <= 6.5) break;
+      size -= 0.5;
+    }
+    var cx = x0 + c * CELL + CELL / 2, cy = top - r * CELL - CELL / 2, y = cy + lines.length * lead / 2 - size * 0.95;
+    o.push(mid ? "0 0 0 rg" : "0.545 0 0 rg");
+    lines.forEach(function (ln, k) {
+      o.push("BT /" + (mid ? "F2" : "F1") + " " + n2(size) + " Tf " + n2(cx - tw(ln, mid, size) / 2) + " " + n2(y - k * lead) + " Td (" + esc(ln) + ") Tj ET");
+    });
+  });
+  return o.join("\n");
+}
+function buildPdf(cards, theme) {
+  var objs = [null, null,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"], kids = [];
+  cards.forEach(function (card) {
+    var content = pageContent(card, theme + " - " + card.name);
+    objs.push("<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream");
+    var cid = objs.length;
+    objs.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + cid + " 0 R >>");
+    kids.push(objs.length + " 0 R");
+  });
+  objs[0] = "<< /Type /Catalog /Pages 2 0 R >>";
+  objs[1] = "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + kids.length + " >>";
+  var out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n", offs = [];
+  objs.forEach(function (ob, i) { offs.push(out.length); out += (i + 1) + " 0 obj\n" + ob + "\nendobj\n"; });
+  var xr = out.length;
+  out += "xref\n0 " + (objs.length + 1) + "\n0000000000 65535 f \n";
+  offs.forEach(function (p) { out += ("0000000000" + p).slice(-10) + " 00000 n \n"; });
+  out += "trailer\n<< /Size " + (objs.length + 1) + " /Root 1 0 R >>\nstartxref\n" + xr + "\n%%EOF";
+  var bytes = new Uint8Array(out.length);
+  for (var i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
+  return bytes;
+}
+$("dlPdf").addEventListener("click", function () {
+  if (!state.cards) return;
+  var bytes = buildPdf(state.cards, state.cardsTheme);
+  var blob = new Blob([bytes], { type: "application/pdf" });
+  if (state.pdfUrl) URL.revokeObjectURL(state.pdfUrl);
+  state.pdfUrl = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = state.pdfUrl; a.download = state.cardsTheme.replace(/\s+/g, "-") + "-cards.pdf";
+  document.body.appendChild(a); a.click(); a.remove();
+  var l = $("pdfLink"); l.href = state.pdfUrl; l.hidden = false;
+});
+window.__buildPdf = buildPdf; // handy for testing
+
+/* ---------- adjust the inputs ---------- */
+var editor = { theme: null, saved: "" };
+function norm(t) { return parseLines(t).join("\n"); }
+function editorDirty() { return norm($("listText").value) !== editor.saved; }
+function editorValid() { return checkList(parseLines($("listText").value)) === null; }
+function updateCount() {
+  var lines = parseLines($("listText").value), c = $("count"), btn = $("saveList");
+  if (!lines.length) { c.textContent = "The list is empty."; c.className = "count bad"; btn.disabled = true; return; }
+  var sc = splitCenter(lines), unique = sc.items.length, dups = lines.length - 1 - unique, valid = unique >= NEED;
+  var l2 = unique + " unique items" + (valid ? ", good to go" : ", need at least " + NEED + " unique items");
+  if (dups) l2 += " (" + dups + " repeated item" + (dups === 1 ? "" : "s") + " not counted)";
+  var status = !valid ? "Cannot save until there are " + NEED + " unique items" : editorDirty() ? "Not saved yet, saves when you go back" : "Saved";
+  c.textContent = "Centre square: " + lines[0] + "\n" + l2 + "\n" + status;
+  c.className = "count " + (valid ? "ok" : "bad");
+  btn.disabled = !valid;
+}
+function loadEditor() {
+  editor.theme = state.theme;
+  $("listPick").value = editor.theme;
+  var t = getListText(editor.theme);
+  editor.saved = norm(t);
+  $("listText").value = editor.saved;
+  updateCount();
+}
+function saveEditor() { saveListText(editor.theme, $("listText").value); editor.saved = norm($("listText").value); updateCount(); }
+function commitEditor() {
+  if (!editorDirty()) return true;
+  if (editorValid()) { saveEditor(); return true; }
+  return window.confirm("This list needs at least " + NEED + " unique items, so it cannot be saved. Repeated items only count once.\n\nLeave without saving these changes?");
+}
+$("listText").addEventListener("input", updateCount);
+$("saveList").addEventListener("click", function () { if (editorValid()) saveEditor(); });
+$("resetList").addEventListener("click", function () {
+  if (window.confirm("Put the original " + editor.theme + " list back? Your edits will be lost.")) { resetListText(editor.theme); loadEditor(); }
+});
+$("listPick").addEventListener("change", function () {
+  var wanted = $("listPick").value;
+  if (!commitEditor()) { $("listPick").value = editor.theme; return; }
+  state.theme = wanted; saveSettings(); loadEditor();
+});
+window.addEventListener("pagehide", function () { if (state.current === "adjust" && editorDirty() && editorValid()) saveEditor(); });
+
+/* ---------- trope guide ---------- */
+function renderGuide() {
+  var q = $("search").value.trim().toLowerCase(), body = $("guideBody"), shown = 0;
+  body.textContent = "";
+  DATA.guide.forEach(function (sec) {
+    var rows = sec.entries.filter(function (e) { return !q || e[0].toLowerCase().indexOf(q) >= 0 || e[1].toLowerCase().indexOf(q) >= 0; });
+    if (!rows.length) return;
+    shown++;
+    var b = document.createElement("div"); b.className = "banner"; b.textContent = sec.title + " default items"; body.appendChild(b);
+    var t = document.createElement("table"); t.className = "guide";
+    var head = t.createTHead().insertRow();
+    ["Trope", "What it means"].forEach(function (h) { var th = document.createElement("th"); th.textContent = h; head.appendChild(th); });
+    var tb = t.createTBody();
+    rows.forEach(function (e) {
+      var r = tb.insertRow(), a = r.insertCell(), c = r.insertCell();
+      a.textContent = e[0]; c.textContent = e[1] || "(explanation coming soon)";
+      if (!e[1]) c.style.color = "#9a8a8a";
+    });
+    body.appendChild(t);
+  });
+  if (!shown) { var p = document.createElement("p"); p.className = "sub"; p.textContent = DATA.guide.length ? "No matches." : "The trope guide is empty."; body.appendChild(p); }
+}
+$("search").addEventListener("input", renderGuide);
+
+route();
+})();
+</script>
+</body>
+</html>
